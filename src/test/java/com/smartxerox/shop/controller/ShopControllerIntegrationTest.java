@@ -1,0 +1,100 @@
+package com.smartxerox.shop.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartxerox.shop.dto.RegisterShopRequest;
+import com.smartxerox.shop.dto.UpdateShopStatusRequest;
+import com.smartxerox.shop.enums.ShopStatus;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ShopControllerIntegrationTest {
+    private static final String ADMIN_KEY = "test-admin-key";
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper objectMapper;
+
+    @Test
+    void shopRegistrationRequiresAdminKey() throws Exception {
+        RegisterShopRequest request = validRequest();
+        mvc.perform(post("/api/v1/shops").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void authorizedShopRegistrationReturnsCreatedAndClosedStatus() throws Exception {
+        mvc.perform(post("/api/v1/shops")
+                .header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shopCode").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
+    @Test
+    void invalidRegistrationReturnsBadRequest() throws Exception {
+        String invalid = "{\"name\":\"\",\"ownerName\":\"\",\"phone\":\"abc\",\"address\":\"x\"}";
+        mvc.perform(post("/api/v1/shops")
+                .header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors").exists());
+    }
+
+    @Test
+    void publicShopAvailabilityCanBeRetrieved() throws Exception {
+        String response = mvc.perform(post("/api/v1/shops")
+                .header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(response).get("id").asText();
+
+        mvc.perform(get("/api/v1/shops/" + id + "/availability"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptingOrders").value(false))
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
+    @Test
+    void statusChangeRequiresAdminKeyAndAuthorizedChangeWorks() throws Exception {
+        String response = mvc.perform(post("/api/v1/shops")
+                .header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(response).get("id").asText();
+        String payload = objectMapper.writeValueAsString(new UpdateShopStatusRequest(ShopStatus.OPEN));
+
+        mvc.perform(patch("/api/v1/shops/" + id + "/status")
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(patch("/api/v1/shops/" + id + "/status")
+                .header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"));
+
+        mvc.perform(get("/api/v1/shops/" + id + "/availability"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptingOrders").value(true));
+    }
+
+    private RegisterShopRequest validRequest() {
+        return new RegisterShopRequest("Integration Xerox", "Test Owner",
+                "+919876543210", "Hyderabad, Telangana");
+    }
+}
