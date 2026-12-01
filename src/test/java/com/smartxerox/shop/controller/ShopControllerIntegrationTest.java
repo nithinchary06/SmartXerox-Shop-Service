@@ -31,6 +31,15 @@ class ShopControllerIntegrationTest {
     }
 
     @Test
+    void incorrectAdminKeyIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/shops")
+                .header("X-Shop-Admin-Key", "incorrect-key")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void authorizedShopRegistrationReturnsCreatedAndClosedStatus() throws Exception {
         mvc.perform(post("/api/v1/shops")
                 .header("X-Shop-Admin-Key", ADMIN_KEY)
