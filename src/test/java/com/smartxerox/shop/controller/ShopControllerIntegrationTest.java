@@ -102,6 +102,49 @@ class ShopControllerIntegrationTest {
                 .andExpect(jsonPath("$.acceptingOrders").value(true));
     }
 
+    @Test
+    void publicShopCodeLookupIsCaseInsensitive() throws Exception {
+        String response = createShop();
+        String code = objectMapper.readTree(response).get("shopCode").asText();
+
+        mvc.perform(get("/api/v1/shops/code/" + code.toLowerCase()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopCode").value(code));
+    }
+
+    @Test
+    void qrEndpointReturnsPng() throws Exception {
+        String response = createShop();
+        String id = objectMapper.readTree(response).get("id").asText();
+
+        byte[] png = mvc.perform(get("/api/v1/shops/" + id + "/qr"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        assertTrue(png.length > 100);
+        assertEquals((byte) 0x89, png[0]);
+        assertEquals((byte) 0x50, png[1]);
+        assertEquals((byte) 0x4E, png[2]);
+        assertEquals((byte) 0x47, png[3]);
+    }
+
+    @Test
+    void unknownShopReturnsNotFound() throws Exception {
+        mvc.perform(get("/api/v1/shops/00000000-0000-0000-0000-000000000001"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    private String createShop() throws Exception {
+        return mvc.perform(post("/api/v1/shops")
+                .header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+    }
+
     private RegisterShopRequest validRequest() {
         return new RegisterShopRequest("Integration Xerox", "Test Owner",
                 "+919876543210", "Hyderabad, Telangana");
