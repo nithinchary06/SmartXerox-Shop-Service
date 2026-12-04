@@ -129,6 +129,29 @@ class ShopControllerIntegrationTest {
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
     }
 
+
+    @Test
+    void malformedJsonReturnsBadRequestInsteadOfInternalServerError() throws Exception {
+        mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON).content("{invalid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void invalidShopIdReturnsBadRequest() throws Exception {
+        mvc.perform(get("/api/v1/shops/not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void unsupportedHttpMethodReturnsMethodNotAllowed() throws Exception {
+        mvc.perform(put("/api/v1/shops"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
+    }
+
     private String createShop() throws Exception {
         return mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON)
