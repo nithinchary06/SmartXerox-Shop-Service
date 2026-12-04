@@ -11,9 +11,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -25,16 +25,14 @@ class ShopControllerIntegrationTest {
 
     @Test
     void shopRegistrationRequiresAdminKey() throws Exception {
-        RegisterShopRequest request = validRequest();
         mvc.perform(post("/api/v1/shops").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)))
+                .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void incorrectAdminKeyIsRejected() throws Exception {
-        mvc.perform(post("/api/v1/shops")
-                .header("X-Shop-Admin-Key", "incorrect-key")
+        mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", "incorrect-key")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isUnauthorized());
@@ -42,20 +40,20 @@ class ShopControllerIntegrationTest {
 
     @Test
     void authorizedShopRegistrationReturnsCreatedAndClosedStatus() throws Exception {
-        mvc.perform(post("/api/v1/shops")
-                .header("X-Shop-Admin-Key", ADMIN_KEY)
+        mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shopCode").isNotEmpty())
-                .andExpect(jsonPath("$.status").value("CLOSED"));
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.ownerName").value("Test Owner"))
+                .andExpect(jsonPath("$.phone").value("+919876543210"));
     }
 
     @Test
     void invalidRegistrationReturnsBadRequest() throws Exception {
         String invalid = "{\"name\":\"\",\"ownerName\":\"\",\"phone\":\"abc\",\"address\":\"x\"}";
-        mvc.perform(post("/api/v1/shops")
-                .header("X-Shop-Admin-Key", ADMIN_KEY)
+        mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON).content(invalid))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors").exists());
@@ -63,14 +61,8 @@ class ShopControllerIntegrationTest {
 
     @Test
     void publicShopAvailabilityCanBeRetrieved() throws Exception {
-        String response = mvc.perform(post("/api/v1/shops")
-                .header("X-Shop-Admin-Key", ADMIN_KEY)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validRequest())))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        String response = createShop();
         String id = objectMapper.readTree(response).get("id").asText();
-
         mvc.perform(get("/api/v1/shops/" + id + "/availability"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.acceptingOrders").value(false))
@@ -79,50 +71,51 @@ class ShopControllerIntegrationTest {
 
     @Test
     void statusChangeRequiresAdminKeyAndAuthorizedChangeWorks() throws Exception {
-        String response = mvc.perform(post("/api/v1/shops")
-                .header("X-Shop-Admin-Key", ADMIN_KEY)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validRequest())))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        String response = createShop();
         String id = objectMapper.readTree(response).get("id").asText();
         String payload = objectMapper.writeValueAsString(new UpdateShopStatusRequest(ShopStatus.OPEN));
 
-        mvc.perform(patch("/api/v1/shops/" + id + "/status")
-                .contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/v1/shops/" + id + "/status").contentType(MediaType.APPLICATION_JSON)
+                .content(payload)).andExpect(status().isUnauthorized());
 
-        mvc.perform(patch("/api/v1/shops/" + id + "/status")
-                .header("X-Shop-Admin-Key", ADMIN_KEY)
+        mvc.perform(patch("/api/v1/shops/" + id + "/status").header("X-Shop-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"));
 
         mvc.perform(get("/api/v1/shops/" + id + "/availability"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.acceptingOrders").value(true));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.acceptingOrders").value(true));
     }
 
     @Test
     void publicShopCodeLookupIsCaseInsensitive() throws Exception {
         String response = createShop();
         String code = objectMapper.readTree(response).get("shopCode").asText();
-
         mvc.perform(get("/api/v1/shops/code/" + code.toLowerCase()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.shopCode").value(code));
+                .andExpect(jsonPath("$.shopCode").value(code))
+                .andExpect(jsonPath("$.ownerName").doesNotExist())
+                .andExpect(jsonPath("$.phone").doesNotExist());
+    }
+
+    @Test
+    void publicShopLookupDoesNotExposeOwnerContactDetails() throws Exception {
+        String response = createShop();
+        String id = objectMapper.readTree(response).get("id").asText();
+        mvc.perform(get("/api/v1/shops/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Integration Xerox"))
+                .andExpect(jsonPath("$.ownerName").doesNotExist())
+                .andExpect(jsonPath("$.phone").doesNotExist());
     }
 
     @Test
     void qrEndpointReturnsPng() throws Exception {
         String response = createShop();
         String id = objectMapper.readTree(response).get("id").asText();
-
         byte[] png = mvc.perform(get("/api/v1/shops/" + id + "/qr"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG))
                 .andReturn().getResponse().getContentAsByteArray();
-
         assertTrue(png.length > 100);
         assertEquals((byte) 0x89, png[0]);
         assertEquals((byte) 0x50, png[1]);
@@ -133,17 +126,14 @@ class ShopControllerIntegrationTest {
     @Test
     void unknownShopReturnsNotFound() throws Exception {
         mvc.perform(get("/api/v1/shops/00000000-0000-0000-0000-000000000001"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
     }
 
     private String createShop() throws Exception {
-        return mvc.perform(post("/api/v1/shops")
-                .header("X-Shop-Admin-Key", ADMIN_KEY)
+        return mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest())))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
     }
 
     private RegisterShopRequest validRequest() {
