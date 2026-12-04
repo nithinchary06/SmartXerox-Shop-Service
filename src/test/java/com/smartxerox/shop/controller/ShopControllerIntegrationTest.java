@@ -152,6 +152,19 @@ class ShopControllerIntegrationTest {
                 .andExpect(jsonPath("$.status").value(405));
     }
 
+
+    @Test
+    void unlistedApiRouteIsDeniedByDefault() throws Exception {
+        mvc.perform(get("/api/v1/shops/internal/diagnostics"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unlistedMutationRouteIsDeniedByDefault() throws Exception {
+        mvc.perform(post("/api/v1/shops/internal/rebuild"))
+                .andExpect(status().isForbidden());
+    }
+
     private String createShop() throws Exception {
         return mvc.perform(post("/api/v1/shops").header("X-Shop-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON)
