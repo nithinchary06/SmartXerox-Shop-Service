@@ -146,10 +146,9 @@ class ShopControllerIntegrationTest {
     }
 
     @Test
-    void unsupportedHttpMethodReturnsMethodNotAllowed() throws Exception {
+    void unsupportedHttpMethodIsDeniedByDefault() throws Exception {
         mvc.perform(put("/api/v1/shops"))
-                .andExpect(status().isMethodNotAllowed())
-                .andExpect(jsonPath("$.status").value(405));
+                .andExpect(status().isForbidden());
     }
 
 
