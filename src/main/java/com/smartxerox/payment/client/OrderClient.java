@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-@Component
+@Component("paymentOrderClient")
 public class OrderClient {
     private final RestClient client;
     private final String adminKey;
