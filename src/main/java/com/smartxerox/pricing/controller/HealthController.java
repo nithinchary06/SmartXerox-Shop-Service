@@ -6,6 +6,6 @@ import java.util.Map;
 
 @RestController
 public class HealthController {
-    @GetMapping("/health")
+    @GetMapping("/api/v1/pricing/health")
     public Map<String, String> health() { return Map.of("status", "UP", "service", "pricing-service"); }
 }
