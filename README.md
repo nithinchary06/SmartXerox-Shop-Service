@@ -21,7 +21,7 @@ Modules run in one JVM. Internal calls now use in-process module adapters betwee
 4. Check http://localhost:8080/health.
 5. Shop QR pages are served under http://localhost:8080/shop/{shopCode}.
 
-MySQL and ClamAV are infrastructure dependencies. Uploaded documents are stored in a private persistent volume.
+MySQL and ClamAV are infrastructure dependencies. Uploaded documents are stored in a private persistent volume and automatically deleted with their metadata after 24 hours by the scheduled retention worker (configurable through `DOCUMENT_RETENTION_HOURS`).
 
 ## Run locally
 Create a MySQL database named `smartxerox`, start ClamAV, export variables from `.env.example`, then run `mvn clean verify` and `mvn spring-boot:run`.
