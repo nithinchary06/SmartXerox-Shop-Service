@@ -62,13 +62,20 @@ curl --fail-with-body -sS "$BASE/api/v1/shops/$shop_id/qr" -o /tmp/smartxerox-qr
 test -s /tmp/smartxerox-qr.png
 
 echo '[E2E] Upload and scan PDF'
-# 2) Upload a clean PDF.
-document_response=$(curl -sS -w '\\n%{http_code}' -X POST "$BASE/api/v1/documents" -H "X-Document-Service-Key: $DOC_KEY" -F "file=@/tmp/smartxerox-e2e.pdf;type=application/pdf")
-document_status="${document_response##*
+# Capture body and status independently; avoid shell parameter-expansion corruption.
+upload_file=$(mktemp)
+upload_status=$(curl -sS -o "$upload_file" -w '%{http_code}' -X POST "$BASE/api/v1/documents" -H "X-Document-Service-Key: $DOC_KEY" -F "file=@/tmp/smartxerox-e2e.pdf;type=application/pdf")
+document=$(cat "$upload_file")
+rm -f "$upload_file"
+if [[ "$upload_status" != "201" ]]; then
+  echo "Document upload failed with HTTP $upload_status: $document"
+  docker compose logs --no-color --tail=160 smartxerox-app clamav || true
+  exit 1
+fi
 document_id=$(echo "$document" | jq -r '.id')
-doc_hash=$(echo "$document" | jq -r '.sha256')
 pages=$(echo "$document" | jq -r '.pageCount')
 echo "$document" | jq -e '.scanStatus == "CLEAN" and .pageCount == 1' >/dev/null
+test -n "$document_id" && test "$document_id" != "null"
 
 echo '[E2E] Calculate pricing quote'
 # 3) Pricing quote.
