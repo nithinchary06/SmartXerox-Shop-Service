@@ -30,8 +30,7 @@ Create a MySQL database named `smartxerox`, start ClamAV, export variables from 
 - Payment gateway remains MOCK only.
 - Production print-agent deployment and physical printer integration are not included.
 - The 24-hour document-retention policy needs end-to-end verification.
-- Cross-module HTTP clients have not yet all been replaced by in-process interfaces.
-- Docker Compose startup and a complete print workflow must pass before migration is complete.
+- Full customer-to-print workflow, including real payment and physical printer integration, still requires end-to-end validation.
 - Review secrets, authorization, TLS, rate limiting, retention and monitoring before public deployment.
 
 ## API documentation
