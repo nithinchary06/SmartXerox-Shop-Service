@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-@Component
+@Component("orderDocumentClient")
 public class DocumentClient {
     private final RestClient client;
     private final String serviceKey;
