@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "com.smartxerox.shop")
 public class ShopGlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ShopGlobalExceptionHandler.class);
 
