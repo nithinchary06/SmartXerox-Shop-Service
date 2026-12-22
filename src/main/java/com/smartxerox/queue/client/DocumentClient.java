@@ -1,26 +1,26 @@
 package com.smartxerox.queue.client;
 
 import com.smartxerox.queue.dto.DocumentMetadata;
-import org.springframework.beans.factory.annotation.Value;
+import com.smartxerox.document.service.DocumentService;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
+
+import java.util.UUID;
 
 @Component("queueDocumentClient")
 public class DocumentClient {
-    private final RestClient client; private final String serviceKey;
-    public DocumentClient(@Value("${smartxerox.clients.document-url}") String baseUrl,
-                         @Value("${smartxerox.clients.document-key:}") String serviceKey) {
-        client = RestClient.builder().baseUrl(baseUrl).build(); this.serviceKey = serviceKey;
-    }
+    private final DocumentService documents;
+    public DocumentClient(DocumentService documents) { this.documents = documents; }
     public DocumentMetadata metadata(String documentId) {
-        try { return client.get().uri("/api/v1/documents/{id}", documentId).header("X-Document-Service-Key", serviceKey)
-                .retrieve().body(DocumentMetadata.class); }
-        catch (RestClientException e) { throw new QueueExternalServiceException("Document service unavailable", e); }
+        try {
+            var d = documents.get(UUID.fromString(documentId));
+            return new DocumentMetadata(d.id(), d.originalName(), d.mediaType(), d.fileSize(),
+                    d.sha256(), d.pageCount(), d.scanStatus().name());
+        } catch (RuntimeException e) {
+            throw new QueueExternalServiceException("Document module lookup failed", e);
+        }
     }
     public byte[] download(String documentId) {
-        try { return client.get().uri("/api/v1/documents/{id}/download", documentId).header("X-Document-Service-Key", serviceKey)
-                .retrieve().body(byte[].class); }
-        catch (RestClientException e) { throw new QueueExternalServiceException("Document download failed", e); }
+        try { return documents.download(UUID.fromString(documentId)); }
+        catch (RuntimeException e) { throw new QueueExternalServiceException("Document module download failed", e); }
     }
 }
