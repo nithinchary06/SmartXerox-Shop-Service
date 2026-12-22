@@ -19,7 +19,7 @@ public class DocumentServiceKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return "GET".equals(request.getMethod()) && "/health".equals(request.getRequestURI());
+        return !request.getRequestURI().startsWith("/api/v1/documents/") && !request.getRequestURI().equals("/api/v1/documents");
     }
 
     @Override
