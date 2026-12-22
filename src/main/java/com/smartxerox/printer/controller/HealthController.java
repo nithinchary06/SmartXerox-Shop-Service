@@ -5,5 +5,5 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 @RestController
 public class HealthController {
-    @GetMapping("/health") public Map<String, String> health() { return Map.of("status", "UP", "service", "printer-service"); }
+    @GetMapping("/api/v1/printers/health") public Map<String, String> health() { return Map.of("status", "UP", "service", "printer-service"); }
 }
