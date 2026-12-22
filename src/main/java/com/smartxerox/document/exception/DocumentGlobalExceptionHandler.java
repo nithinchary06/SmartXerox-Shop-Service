@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.time.Instant;
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "com.smartxerox.document")
 public class DocumentGlobalExceptionHandler {
     @ExceptionHandler(DocumentNotFoundException.class)
     ResponseEntity<ApiError> notFound(Exception e) { return error(HttpStatus.NOT_FOUND, e.getMessage()); }
