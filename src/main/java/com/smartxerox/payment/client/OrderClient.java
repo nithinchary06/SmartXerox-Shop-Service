@@ -2,28 +2,33 @@ package com.smartxerox.payment.client;
 
 import com.smartxerox.payment.dto.OrderPaymentInfo;
 import com.smartxerox.payment.enums.PaymentStatus;
-import org.springframework.beans.factory.annotation.Value;
+import com.smartxerox.order.service.OrderService;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
+
+import java.util.UUID;
 
 @Component("paymentOrderClient")
 public class OrderClient {
-    private final RestClient client;
-    private final String adminKey;
-    public OrderClient(@Value("${smartxerox.clients.order-url}") String baseUrl,
-                      @Value("${smartxerox.clients.order-admin-key:}") String adminKey) {
-        client = RestClient.builder().baseUrl(baseUrl).build(); this.adminKey = adminKey;
-    }
+    private final OrderService orders;
+    public OrderClient(OrderService orders) { this.orders = orders; }
+
     public OrderPaymentInfo getOrder(String orderId, String accessToken) {
-        try { return client.get().uri("/api/v1/orders/{id}", orderId)
-                .header("X-Order-Access-Token", accessToken).retrieve().body(OrderPaymentInfo.class); }
-        catch (RestClientException e) { throw new PaymentExternalServiceException("Order service unavailable or order access failed", e); }
+        try {
+            var order = orders.get(UUID.fromString(orderId), accessToken);
+            return new OrderPaymentInfo(order.orderId(), order.status().name(),
+                    PaymentStatus.valueOf(order.paymentStatus().name()),
+                    new OrderPaymentInfo.QuoteInfo(order.quote().currency(), order.quote().total()));
+        } catch (RuntimeException e) {
+            throw new PaymentExternalServiceException("Order module lookup failed or access was denied", e);
+        }
     }
+
     public void updatePayment(String orderId, PaymentStatus status) {
-        try { client.patch().uri("/api/v1/orders/{id}/payment", orderId)
-                .header("X-Order-Admin-Key", adminKey).body(java.util.Map.of("status", status.name()))
-                .retrieve().toBodilessEntity(); }
-        catch (RestClientException e) { throw new PaymentExternalServiceException("Unable to update order payment status", e); }
+        try {
+            orders.updatePayment(UUID.fromString(orderId),
+                    com.smartxerox.order.enums.PaymentStatus.valueOf(status.name()));
+        } catch (RuntimeException e) {
+            throw new PaymentExternalServiceException("Order module payment update failed", e);
+        }
     }
 }
