@@ -63,7 +63,122 @@ test -s /tmp/smartxerox-qr.png
 
 echo '[E2E] Upload and scan PDF'
 # 2) Upload a clean PDF.
-document=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/documents" -H "X-Document-Service-Key: $DOC_KEY" -F "file=@/tmp/smartxerox-e2e.pdf;type=application/pdf")
+document_response=$(curl -sS -w '\\n%{http_code}' -X POST "$BASE/api/v1/documents" -H "X-Document-Service-Key: $DOC_KEY" -F "file=@/tmp/smartxerox-e2e.pdf;type=application/pdf")
+document_status="${document_response##*
+document_id=$(echo "$document" | jq -r '.id')
+doc_hash=$(echo "$document" | jq -r '.sha256')
+pages=$(echo "$document" | jq -r '.pageCount')
+echo "$document" | jq -e '.scanStatus == "CLEAN" and .pageCount == 1' >/dev/null
+
+echo '[E2E] Calculate pricing quote'
+# 3) Pricing quote.
+curl --fail-with-body -sS -X POST "$BASE/api/v1/pricing/quote" -H "Content-Type: application/json" \
+  -d "{\"shopId\":\"$shop_id\",\"pageCount\":$pages,\"copies\":1,\"selectedPageCount\":1,\"paperSize\":\"A4\",\"sides\":\"SIMPLEX\",\"color\":false}" \
+  | jq -e '.total > 0' >/dev/null
+
+echo '[E2E] Create order'
+# 4) Create order (server obtains its own quote).
+order=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/orders" -H "Content-Type: application/json" \
+  -d "{\"shopId\":\"$shop_id\",\"documentId\":\"$document_id\",\"selectedPageCount\":1,\"copies\":1,\"paperSize\":\"A4\",\"sides\":\"SIMPLEX\",\"color\":false}")
+order_id=$(echo "$order" | jq -r '.order.orderId')
+order_token=$(echo "$order" | jq -r '.accessToken')
+test -n "$order_id" && test -n "$order_token"
+
+echo '[E2E] Create and verify payment'
+# 5) Create mock payment and send a signed success webhook.
+payment=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/payments" -H "Content-Type: application/json" \
+  -d "{\"orderId\":\"$order_id\",\"orderAccessToken\":\"$order_token\",\"idempotencyKey\":\"e2e-payment-$order_id\"}")
+payment_id=$(echo "$payment" | jq -r '.payment.paymentId')
+gateway_payment_id=$(echo "$payment" | jq -r '.payment.gatewayPaymentId')
+webhook="{\"eventId\":\"e2e-event-$order_id\",\"paymentId\":\"$gateway_payment_id\",\"eventType\":\"payment.succeeded\"}"
+signature=$(python3 -c 'import hmac,hashlib,sys;print(hmac.new(sys.argv[1].encode(),sys.argv[2].encode(),hashlib.sha256).hexdigest())' "$PAY_SECRET" "$webhook")
+curl --fail-with-body -sS -X POST "$BASE/api/v1/payments/webhooks/mock" -H "X-Gateway-Signature: $signature" -H "Content-Type: application/json" -d "$webhook" | jq -e '.processed == true' >/dev/null
+
+echo '[E2E] Register printer and refill paper'
+# 6) Register printer, set online, and refill paper.
+printer=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/printers" -H "X-Printer-Admin-Key: $PRINTER_KEY" -H "Content-Type: application/json" \
+  -d "{\"shopId\":\"$shop_id\",\"name\":\"E2E Printer\",\"model\":\"CI Model\",\"colorSupported\":false,\"duplexSupported\":true,\"supportedPaperSizes\":[\"A4\"]}")
+printer_id=$(echo "$printer" | jq -r '.printerId')
+curl --fail-with-body -sS -X PATCH "$BASE/api/v1/printers/$printer_id/status" -H "X-Printer-Admin-Key: $PRINTER_KEY" -H "Content-Type: application/json" -d '{"status":"ONLINE"}' >/dev/null
+curl --fail-with-body -sS -X POST "$BASE/api/v1/printers/$printer_id/inventory/refill" -H "X-Printer-Admin-Key: $PRINTER_KEY" -H "Content-Type: application/json" \
+  -d '{"paperSize":"A4","sheets":100,"lowStockThreshold":10,"idempotencyKey":"e2e-refill-100","actor":"CI","reason":"E2E refill"}' >/dev/null
+
+echo '[E2E] Dispatch print job and complete print'
+# 7) Queue, dispatch, download, print, and complete.
+job=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/print-jobs" -H "Content-Type: application/json" \
+  -d "{\"orderId\":\"$order_id\",\"orderAccessToken\":\"$order_token\",\"printerId\":\"$printer_id\",\"idempotencyKey\":\"e2e-job-$order_id\"}")
+job_id=$(echo "$job" | jq -r '.jobId')
+dispatch=$(curl --fail-with-body -sS "$BASE/api/v1/print-jobs/agent/next?printerId=$printer_id" -H "X-Print-Agent-Key: $AGENT_KEY")
+echo "$dispatch" | jq -e ".jobId == \"$job_id\"" >/dev/null
+curl --fail-with-body -sS "$BASE/api/v1/print-jobs/agent/$job_id/document" -H "X-Print-Agent-Key: $AGENT_KEY" -o /tmp/smartxerox-print.pdf
+test -s /tmp/smartxerox-print.pdf
+curl --fail-with-body -sS -X PATCH "$BASE/api/v1/print-jobs/agent/$job_id/status" -H "X-Print-Agent-Key: $AGENT_KEY" -H "Content-Type: application/json" -d '{"status":"PRINTING"}' | jq -e '.status == "PRINTING"' >/dev/null
+curl --fail-with-body -sS -X PATCH "$BASE/api/v1/print-jobs/agent/$job_id/status" -H "X-Print-Agent-Key: $AGENT_KEY" -H "Content-Type: application/json" -d '{"status":"COMPLETED"}' | jq -e '.status == "COMPLETED"' >/dev/null
+curl --fail-with-body -sS "$BASE/api/v1/orders/$order_id" -H "X-Order-Access-Token: $order_token" | jq -e '.status == "READY_FOR_PICKUP"' >/dev/null
+curl --fail-with-body -sS "$BASE/api/v1/payments/$payment_id" -H "X-Order-Access-Token: $order_token" | jq -e '.status == "VERIFIED"' >/dev/null
+
+echo "SmartXerox E2E smoke test PASSED: shop -> document -> pricing -> order -> payment -> printer -> queue -> print -> pickup."
+\\n'}"
+document="${document_response%
+document_id=$(echo "$document" | jq -r '.id')
+doc_hash=$(echo "$document" | jq -r '.sha256')
+pages=$(echo "$document" | jq -r '.pageCount')
+echo "$document" | jq -e '.scanStatus == "CLEAN" and .pageCount == 1' >/dev/null
+
+echo '[E2E] Calculate pricing quote'
+# 3) Pricing quote.
+curl --fail-with-body -sS -X POST "$BASE/api/v1/pricing/quote" -H "Content-Type: application/json" \
+  -d "{\"shopId\":\"$shop_id\",\"pageCount\":$pages,\"copies\":1,\"selectedPageCount\":1,\"paperSize\":\"A4\",\"sides\":\"SIMPLEX\",\"color\":false}" \
+  | jq -e '.total > 0' >/dev/null
+
+echo '[E2E] Create order'
+# 4) Create order (server obtains its own quote).
+order=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/orders" -H "Content-Type: application/json" \
+  -d "{\"shopId\":\"$shop_id\",\"documentId\":\"$document_id\",\"selectedPageCount\":1,\"copies\":1,\"paperSize\":\"A4\",\"sides\":\"SIMPLEX\",\"color\":false}")
+order_id=$(echo "$order" | jq -r '.order.orderId')
+order_token=$(echo "$order" | jq -r '.accessToken')
+test -n "$order_id" && test -n "$order_token"
+
+echo '[E2E] Create and verify payment'
+# 5) Create mock payment and send a signed success webhook.
+payment=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/payments" -H "Content-Type: application/json" \
+  -d "{\"orderId\":\"$order_id\",\"orderAccessToken\":\"$order_token\",\"idempotencyKey\":\"e2e-payment-$order_id\"}")
+payment_id=$(echo "$payment" | jq -r '.payment.paymentId')
+gateway_payment_id=$(echo "$payment" | jq -r '.payment.gatewayPaymentId')
+webhook="{\"eventId\":\"e2e-event-$order_id\",\"paymentId\":\"$gateway_payment_id\",\"eventType\":\"payment.succeeded\"}"
+signature=$(python3 -c 'import hmac,hashlib,sys;print(hmac.new(sys.argv[1].encode(),sys.argv[2].encode(),hashlib.sha256).hexdigest())' "$PAY_SECRET" "$webhook")
+curl --fail-with-body -sS -X POST "$BASE/api/v1/payments/webhooks/mock" -H "X-Gateway-Signature: $signature" -H "Content-Type: application/json" -d "$webhook" | jq -e '.processed == true' >/dev/null
+
+echo '[E2E] Register printer and refill paper'
+# 6) Register printer, set online, and refill paper.
+printer=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/printers" -H "X-Printer-Admin-Key: $PRINTER_KEY" -H "Content-Type: application/json" \
+  -d "{\"shopId\":\"$shop_id\",\"name\":\"E2E Printer\",\"model\":\"CI Model\",\"colorSupported\":false,\"duplexSupported\":true,\"supportedPaperSizes\":[\"A4\"]}")
+printer_id=$(echo "$printer" | jq -r '.printerId')
+curl --fail-with-body -sS -X PATCH "$BASE/api/v1/printers/$printer_id/status" -H "X-Printer-Admin-Key: $PRINTER_KEY" -H "Content-Type: application/json" -d '{"status":"ONLINE"}' >/dev/null
+curl --fail-with-body -sS -X POST "$BASE/api/v1/printers/$printer_id/inventory/refill" -H "X-Printer-Admin-Key: $PRINTER_KEY" -H "Content-Type: application/json" \
+  -d '{"paperSize":"A4","sheets":100,"lowStockThreshold":10,"idempotencyKey":"e2e-refill-100","actor":"CI","reason":"E2E refill"}' >/dev/null
+
+echo '[E2E] Dispatch print job and complete print'
+# 7) Queue, dispatch, download, print, and complete.
+job=$(curl --fail-with-body -sS -X POST "$BASE/api/v1/print-jobs" -H "Content-Type: application/json" \
+  -d "{\"orderId\":\"$order_id\",\"orderAccessToken\":\"$order_token\",\"printerId\":\"$printer_id\",\"idempotencyKey\":\"e2e-job-$order_id\"}")
+job_id=$(echo "$job" | jq -r '.jobId')
+dispatch=$(curl --fail-with-body -sS "$BASE/api/v1/print-jobs/agent/next?printerId=$printer_id" -H "X-Print-Agent-Key: $AGENT_KEY")
+echo "$dispatch" | jq -e ".jobId == \"$job_id\"" >/dev/null
+curl --fail-with-body -sS "$BASE/api/v1/print-jobs/agent/$job_id/document" -H "X-Print-Agent-Key: $AGENT_KEY" -o /tmp/smartxerox-print.pdf
+test -s /tmp/smartxerox-print.pdf
+curl --fail-with-body -sS -X PATCH "$BASE/api/v1/print-jobs/agent/$job_id/status" -H "X-Print-Agent-Key: $AGENT_KEY" -H "Content-Type: application/json" -d '{"status":"PRINTING"}' | jq -e '.status == "PRINTING"' >/dev/null
+curl --fail-with-body -sS -X PATCH "$BASE/api/v1/print-jobs/agent/$job_id/status" -H "X-Print-Agent-Key: $AGENT_KEY" -H "Content-Type: application/json" -d '{"status":"COMPLETED"}' | jq -e '.status == "COMPLETED"' >/dev/null
+curl --fail-with-body -sS "$BASE/api/v1/orders/$order_id" -H "X-Order-Access-Token: $order_token" | jq -e '.status == "READY_FOR_PICKUP"' >/dev/null
+curl --fail-with-body -sS "$BASE/api/v1/payments/$payment_id" -H "X-Order-Access-Token: $order_token" | jq -e '.status == "VERIFIED"' >/dev/null
+
+echo "SmartXerox E2E smoke test PASSED: shop -> document -> pricing -> order -> payment -> printer -> queue -> print -> pickup."
+\\n'*}"
+if [[ "$document_status" != "201" ]]; then
+  echo "Document upload failed with HTTP $document_status: $document"
+  docker compose logs --no-color --tail=160 smartxerox-app clamav || true
+  exit 1
+fi
 document_id=$(echo "$document" | jq -r '.id')
 doc_hash=$(echo "$document" | jq -r '.sha256')
 pages=$(echo "$document" | jq -r '.pageCount')
