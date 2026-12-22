@@ -12,7 +12,7 @@ One Spring Boot application, one Maven build, one primary MySQL database, and in
 - `printer` — printer readiness and paper inventory
 - `queue` — print-job queue and print-agent coordination
 
-Modules run in one JVM. Cross-module REST clients are retained temporarily to preserve behavior; replacing them with in-process module interfaces remains outstanding.
+Modules run in one JVM. Internal calls now use in-process module adapters between Shop, Document, Pricing, Order, Payment, Printer and Print Queue. The original public REST controllers remain the external API boundary.
 
 ## Run with Docker Compose
 1. Copy `.env.example` to `.env`.
