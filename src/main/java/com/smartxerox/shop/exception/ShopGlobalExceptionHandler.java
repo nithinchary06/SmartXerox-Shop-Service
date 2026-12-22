@@ -16,9 +16,9 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-@RestControllerAdvice
-public class GlobalExceptionHandler {
-    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+@RestControllerAdvice(basePackages = "com.smartxerox.shop")
+public class ShopGlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ShopGlobalExceptionHandler.class);
 
     @ExceptionHandler(ShopNotFoundException.class)
     ResponseEntity<ApiError> notFound(ShopNotFoundException exception) {

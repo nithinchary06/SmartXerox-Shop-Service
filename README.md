@@ -1,26 +1,45 @@
-# SmartXerox-Shop-Service
+# SmartXerox
 
-Independent Spring Boot service for SmartXerox shop registration, shop information management, availability control, and QR-based shop identification.
+SmartXerox is a Java 17 / Spring Boot modular monolith for QR-based Xerox ordering and shop operations.
 
-## Stack
-- Java 17, Spring Boot 3.4.5, Maven
-- Spring Data JPA / Hibernate
-- MySQL (runtime) and H2 (tests)
-- ZXing QR generation
-- Spring Security with a configurable admin API key
+## Architecture
+One Spring Boot application, one Maven build, one primary MySQL database, and independently bounded Java packages:
+- `shop` — shop registration, lookup, availability and QR generation
+- `document` — private PDF upload/storage, validation and ClamAV scanning
+- `pricing` — shop pricing profiles and server-side quote calculation
+- `order` — order lifecycle and pricing snapshots
+- `payment` — payment orchestration, mock gateway, webhook verification and refunds
+- `printer` — printer readiness and paper inventory
+- `queue` — print-job queue and print-agent coordination
+
+Modules run in one JVM. Internal calls now use in-process module adapters between Shop, Document, Pricing, Order, Payment, Printer and Print Queue. The original public REST controllers remain the external API boundary.
+
+## Run with Docker Compose
+1. Copy `.env.example` to `.env`.
+2. Replace every placeholder secret with a unique, strong value.
+3. Run `docker compose up --build -d`.
+4. Check http://localhost:8080/health.
+5. Shop QR pages are served under http://localhost:8080/shop/{shopCode}.
+
+MySQL and ClamAV are infrastructure dependencies. Uploaded documents are stored in a private persistent volume and automatically deleted with their metadata after 24 hours by the scheduled retention worker (configurable through `DOCUMENT_RETENTION_HOURS`).
 
 ## Run locally
-1. Create the MySQL database `smartxerox_shop_db`.
-2. Set the environment variables listed in `.env.example`, including a strong `ADMIN_API_KEY`.
-3. Run `mvn spring-boot:run`.
+Create a MySQL database named `smartxerox`, start ClamAV, export variables from `.env.example`, then run `mvn clean verify` and `mvn spring-boot:run`.
 
-## API
-See [API documentation](docs/API.md).
+## Important limitations
+- Payment gateway remains MOCK only.
+- Production print-agent deployment and physical printer integration are not included.
+- The 24-hour document-retention policy needs end-to-end verification.
+- Full customer-to-print workflow, including real payment and physical printer integration, still requires end-to-end validation.
+- Review secrets, authorization, TLS, rate limiting, retention and monitoring before public deployment.
 
-Management endpoints (shop registration and status changes) require `X-Shop-Admin-Key`. Read-only shop lookup, availability, and QR endpoints are public.
+## API documentation
+- [Shop API](docs/API.md)
+- [Document API](docs/document/API.md)
+- [Pricing API](docs/pricing/API.md)
+- [Order API](docs/order/API.md)
+- [Payment API](docs/payment/API.md)
+- [Printer API](docs/printer/API.md)
+- [Print Queue API](docs/print-queue/API.md)
 
-## Tests
-Run `mvn clean verify`. Tests use an isolated H2 database.
-
-## Security
-Do not expose this service publicly without HTTPS, a strong secret key, and a production-grade authentication/authorization plan. The API key is a temporary service-level admin control, not per-shop identity.
+See [migration plan](docs/MODULAR_MONOLITH_MIGRATION.md).

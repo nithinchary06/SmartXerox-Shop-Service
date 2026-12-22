@@ -9,6 +9,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app && useradd --system --gid app --home-dir /app app
 COPY --from=build /workspace/target/*.jar /app/app.jar
+# The named document-data volume inherits this directory's ownership on first mount.
+RUN install -d -o app -g app -m 0750 /var/smartxerox/documents
 USER app
 EXPOSE 8081
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=75.0","-jar","/app/app.jar"]

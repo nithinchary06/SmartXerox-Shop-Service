@@ -53,3 +53,26 @@ The existing services each define their own security filters and filter chains. 
 - Do not claim a module is migrated merely because its directory exists.
 - Keep a migration inventory mapping every source file to its destination or documenting why it is intentionally excluded.
 - Record build/test evidence for each migration stage.
+
+
+## Execution progress (2026-12-23)
+
+- [x] Preserve all seven source repositories; no source repository has been deleted.
+- [x] Create the `modular-monolith-migration` branch and draft PR #1.
+- [x] Transfer Document, Pricing, Printer, Order, Payment and Print Queue source packages, tests and API documentation into the destination.
+- [x] Consolidate the application entry point under `com.smartxerox` so all bounded contexts are component-scanned.
+- [x] Consolidate module-specific API-key filters into one security filter chain and retain deny-by-default routing.
+- [x] Namespace module health endpoints and scope exception advice to each bounded context.
+- [x] Consolidate MySQL, ClamAV and private document storage into one Docker Compose deployment.
+- [x] Replace the internal HTTP adapters with in-process calls for Shop, Document, Pricing, Order, Payment, Printer and Print Queue.
+- [x] GitHub Actions Maven verification passed on the migration branch before the in-process refactor: 171 Java source files compiled; 98 tests passed with 0 failures and 0 errors.
+- [x] Re-run and pass CI after the in-process refactor: 171 Java source files compiled; 98 tests passed with 0 failures and 0 errors.
+- [x] Validate Docker Compose configuration and build the application container in CI.
+- [x] Start the full Docker Compose stack in CI and verify gateway/application health; the gateway returned `UP`. The CI cleanup step also completed successfully.
+- [x] Implement scheduled 24-hour document retention with retry-on-next-scan behavior and unit tests.
+- [ ] Run full platform end-to-end smoke tests against real module services.
+- [ ] Review schema/table names, transaction boundaries, authorization and document-retention behavior.
+- [ ] Merge the pull request only after all checks pass.
+- [ ] Delete source repositories only after the merged destination is verified and recoverable.
+
+The migration is not complete until every unchecked verification item above is closed. The source repositories remain the recovery copies.
