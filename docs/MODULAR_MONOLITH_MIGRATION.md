@@ -66,8 +66,8 @@ The existing services each define their own security filters and filter chains. 
 - [x] Consolidate MySQL, ClamAV and private document storage into one Docker Compose deployment.
 - [x] Replace the internal HTTP adapters with in-process calls for Shop, Document, Pricing, Order, Payment, Printer and Print Queue.
 - [x] GitHub Actions Maven verification passed on the migration branch before the in-process refactor: 171 Java source files compiled; 98 tests passed with 0 failures and 0 errors.
-- [ ] Re-run and pass CI after the in-process refactor.
-- [ ] Validate Docker Compose configuration and run full platform end-to-end smoke tests.
+- [x] Re-run and pass CI after the in-process refactor: 171 Java source files compiled; 98 tests passed with 0 failures and 0 errors.
+- [x] Validate Docker Compose configuration and build the application container in CI.\n- [ ] Start the full Docker Compose stack in CI and verify gateway/application health.\n- [ ] Run full platform end-to-end smoke tests.
 - [ ] Review schema/table names, transaction boundaries, authorization and document-retention behavior.
 - [ ] Merge the pull request only after all checks pass.
 - [ ] Delete source repositories only after the merged destination is verified and recoverable.
