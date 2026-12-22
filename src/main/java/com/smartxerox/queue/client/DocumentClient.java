@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-@Component
+@Component("queueDocumentClient")
 public class DocumentClient {
     private final RestClient client; private final String serviceKey;
     public DocumentClient(@Value("${smartxerox.clients.document-url}") String baseUrl,
