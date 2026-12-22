@@ -67,7 +67,10 @@ The existing services each define their own security filters and filter chains. 
 - [x] Replace the internal HTTP adapters with in-process calls for Shop, Document, Pricing, Order, Payment, Printer and Print Queue.
 - [x] GitHub Actions Maven verification passed on the migration branch before the in-process refactor: 171 Java source files compiled; 98 tests passed with 0 failures and 0 errors.
 - [x] Re-run and pass CI after the in-process refactor: 171 Java source files compiled; 98 tests passed with 0 failures and 0 errors.
-- [x] Validate Docker Compose configuration and build the application container in CI.\n- [x] Start the full Docker Compose stack in CI and verify gateway/application health; the gateway returned `UP`. The CI cleanup step also completed successfully.\n- [x] Implement scheduled 24-hour document retention with retry-on-next-scan behavior and unit tests.\n- [ ] Run full platform end-to-end smoke tests against real module services.
+- [x] Validate Docker Compose configuration and build the application container in CI.
+- [x] Start the full Docker Compose stack in CI and verify gateway/application health; the gateway returned `UP`. The CI cleanup step also completed successfully.
+- [x] Implement scheduled 24-hour document retention with retry-on-next-scan behavior and unit tests.
+- [ ] Run full platform end-to-end smoke tests against real module services.
 - [ ] Review schema/table names, transaction boundaries, authorization and document-retention behavior.
 - [ ] Merge the pull request only after all checks pass.
 - [ ] Delete source repositories only after the merged destination is verified and recoverable.
