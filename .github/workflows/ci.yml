@@ -36,3 +36,31 @@ jobs:
         run: docker compose config --quiet
       - name: Build application container
         run: docker build --tag smartxerox-ci .
+
+      - name: Start stack and verify application health
+        env:
+          MYSQL_ROOT_PASSWORD: ci-mysql-root
+          SHOP_ADMIN_API_KEY: ci-shop-admin
+          DOCUMENT_SERVICE_KEY: ci-document-key
+          PRICING_ADMIN_KEY: ci-pricing-admin
+          PRINTER_ADMIN_KEY: ci-printer-admin
+          ORDER_ADMIN_KEY: ci-order-admin
+          PAYMENT_ADMIN_KEY: ci-payment-admin
+          PRINT_QUEUE_ADMIN_KEY: ci-queue-admin
+          PRINT_AGENT_KEY: ci-print-agent
+          PAYMENT_WEBHOOK_SECRET: ci-payment-webhook
+        run: |
+          docker compose up -d
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/health; then
+              echo "SmartXerox gateway health check passed"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --no-color
+          exit 1
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
