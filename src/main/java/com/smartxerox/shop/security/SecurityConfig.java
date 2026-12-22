@@ -36,9 +36,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/health",
                     "/api/v1/shops/*", "/api/v1/shops/code/*",
-                    "/api/v1/shops/*/availability", "/api/v1/shops/*/qr",
-                    "/api/v1/pricing/**").permitAll()
-                .anyRequest().permitAll())
+                    "/api/v1/shops/*/availability", "/api/v1/shops/*/qr").permitAll()
+                .requestMatchers("/api/v1/documents/**", "/api/v1/pricing/**",
+                    "/api/v1/orders/**", "/api/v1/payments/**",
+                    "/api/v1/printers/**", "/api/v1/print-jobs/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/shops").permitAll()
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/shops/*/status").permitAll()
+                .anyRequest().denyAll())
             .addFilterBefore(new AdminApiKeyFilter(shopKey), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(new DocumentServiceKeyFilter(documentKey), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(new PricingAdminKeyFilter(pricingKey), UsernamePasswordAuthenticationFilter.class)
