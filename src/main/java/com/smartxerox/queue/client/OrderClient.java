@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-@Component
+@Component("queueOrderClient")
 public class OrderClient {
     private final RestClient client; private final String adminKey;
     public OrderClient(@Value("${smartxerox.clients.order-url}") String baseUrl,
