@@ -1,26 +1,32 @@
 package com.smartxerox.queue.client;
 
 import com.smartxerox.queue.dto.OrderSnapshot;
-import org.springframework.beans.factory.annotation.Value;
+import com.smartxerox.order.service.OrderService;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
+
+import java.util.UUID;
 
 @Component("queueOrderClient")
 public class OrderClient {
-    private final RestClient client; private final String adminKey;
-    public OrderClient(@Value("${smartxerox.clients.order-url}") String baseUrl,
-                      @Value("${smartxerox.clients.order-admin-key:}") String adminKey) {
-        client = RestClient.builder().baseUrl(baseUrl).build(); this.adminKey = adminKey;
-    }
+    private final OrderService orders;
+    public OrderClient(OrderService orders) { this.orders = orders; }
     public OrderSnapshot getOrder(String orderId, String accessToken) {
-        try { return client.get().uri("/api/v1/orders/{id}", orderId).header("X-Order-Access-Token", accessToken)
-                .retrieve().body(OrderSnapshot.class); }
-        catch (RestClientException e) { throw new QueueExternalServiceException("Order service unavailable or order access failed", e); }
+        try {
+            var o = orders.get(UUID.fromString(orderId), accessToken);
+            var q = o.quote();
+            return new OrderSnapshot(o.orderId(), o.shopId(), o.documentId(), o.documentSha256(),
+                    o.status().name(), o.paymentStatus().name(),
+                    new OrderSnapshot.QuoteSnapshot(q.currency(), q.documentPageCount(), q.selectedPageCount(),
+                            q.copies(), q.color(), q.paperSize().name(), q.sides().name(), q.total().toPlainString()));
+        } catch (RuntimeException e) {
+            throw new QueueExternalServiceException("Order module lookup failed or access was denied", e);
+        }
     }
     public void updateStatus(String orderId, String status) {
-        try { client.patch().uri("/api/v1/orders/{id}/status", orderId).header("X-Order-Admin-Key", adminKey)
-                .body(java.util.Map.of("status", status)).retrieve().toBodilessEntity(); }
-        catch (RestClientException e) { throw new QueueExternalServiceException("Order status update failed", e); }
+        try {
+            orders.updateStatus(UUID.fromString(orderId), com.smartxerox.order.enums.OrderStatus.valueOf(status));
+        } catch (RuntimeException e) {
+            throw new QueueExternalServiceException("Order module status update failed", e);
+        }
     }
 }
