@@ -45,3 +45,6 @@ A clean file is stored under private storage and returns HTTP 201. An infected f
 - `403 Forbidden`: document is not clean
 - `404 Not Found`: unknown document ID
 - `503 Service Unavailable`: scanner is unavailable; upload rejected
+
+## Retention
+Uploaded document bytes and metadata are automatically deleted after 24 hours by the scheduled retention worker. Set `DOCUMENT_RETENTION_HOURS` to change the retention window; the cleanup scan runs hourly by default. A failed deletion is logged and retried on a later scan.
