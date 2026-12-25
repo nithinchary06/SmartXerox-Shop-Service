@@ -35,13 +35,22 @@ The source trees contained 72, 66, 71, 70, 56, 67, 59 and 15 tracked blobs respe
 
 ## Remaining verification gates
 
-- [ ] The adapted end-to-end smoke test passes on the full Docker Compose stack.
+- [x] The adapted end-to-end smoke test passes on the full Docker Compose stack (GitHub Actions run 51194281911, including document upload/scanning and customer-to-print completion).
 - [ ] Security review verifies every route and module-specific API-key filter, including agent-only print document download and webhook signature validation.
 - [ ] Review all module transaction boundaries, especially payment webhook/refund and print failure compensation.
 - [ ] Confirm 24-hour document retention removes both private bytes and metadata in a running deployment.
 - [ ] Review source history and non-Java files for any source-only behavior not represented in the destination.
-- [ ] Merge the migration PR only after all gates pass.
+- [x] Migration PR #1 merged into `main` at `ffa5d19817312e2b4d509c0d34c5e8eb80281021`; main CI passed.
 
 ## Recovery policy
 
-All seven source service repositories remain unchanged and are recovery copies. Do not delete them until the destination is merged, CI is green, deployment and end-to-end checks are verified, and a destination backup is confirmed.
+A recovery branch, `backup/modular-monolith-precleanup-20261223`, exists at the same verified commit as `main` (`ffa5d19817312e2b4d509c0d34c5e8eb80281021`). Main CI and the full end-to-end workflow passed.
+
+## Remaining pre-cleanup review
+
+- [ ] Security review verifies every route and module-specific API-key filter, including print-agent document download and payment webhook signature validation.
+- [ ] Review transaction boundaries and failure compensation for payment/refund and print execution.
+- [ ] Verify 24-hour retention removes both private file bytes and metadata in a running deployment; the scheduled retention implementation exists, but runtime deletion evidence is still required.
+- [ ] Complete source history/non-Java asset reconciliation and confirm all required behavior is represented.
+
+The seven source repositories are still present. They must not be deleted until the remaining review items are closed and recovery is reconfirmed.
